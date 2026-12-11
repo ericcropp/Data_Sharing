@@ -69,6 +69,7 @@ import datetime
 from pmd_beamphysics import ParticleGroup
 import argparse
 import shutil
+import tempfile
 
 SIMULATION_VERSION = "impact-t=3.1.2; lume-impact=0.10.1"
 OUTPUT_FILENAME = "FACET-II_Simulation_Example.h5"
@@ -297,31 +298,26 @@ def extract_run_info(I):
     run_info.update(I.output.get('run_info', {}))
     return run_info
 
-def extract_input_file_contents(I, lattice_dir):
+def extract_input_file_contents(I):
     """
-    Generate and extract the Impact input file contents from a simulation object.
+    Generate the Impact input file and field maps from a simulation object.
     
-    This function writes the Impact simulation configuration to a temporary input file,
-    then reads and returns its contents as a string. The temporary file is created in
-    the specified lattice directory and deleted after reading.
+    LUME-Impact writes the input file, the simulation's field maps, partcl.data, and a
+    machine-specific 'run' script. They are written to a temporary directory, so the lattice
+    directory is never modified; the input file and field maps are read back.
     
     Args:
         I (impact.Impact): Lume-Impact simulation object.
-        lattice_dir (str): Directory path where the temporary input file will be written.
     
     Returns:
-        str: Complete contents of the generated Impact input file.
+        tuple: (str, dict) Contents of the generated Impact input file, and a dictionary
+               mapping field map filename to contents.
     """
-    # Write Impact input file to temporary location and read it back
-    temp_file = os.path.join(lattice_dir, 'Temp.in')
-    I.write_input(input_filename='Temp.in', path=lattice_dir)
-    with open(temp_file, 'r') as f_input:
-        input_contents = f_input.read()
-    
-    # Remove temporary file after reading
-    os.remove(temp_file)
-    
-    return input_contents
+    with tempfile.TemporaryDirectory() as temp_dir:
+        I.write_input(input_filename='Temp.in', path=temp_dir)
+        with open(os.path.join(temp_dir, 'Temp.in'), 'r') as f_input:
+            input_contents = f_input.read()
+        return input_contents, load_lattice_file_contents(temp_dir)
 
 def load_lattice_file_contents(lattice_dir):
     """
@@ -329,7 +325,7 @@ def load_lattice_file_contents(lattice_dir):
     
     Reads all regular files in the specified directory and returns their contents
     as a dictionary. Skips files that cannot be read (binary files, permission issues, etc.).
-    Excludes simulation output files (fort.*, partcl.data, etc.).
+    Excludes simulation output files (fort.*, partcl.data, etc.) and LUME-Impact's 'run' script.
     
     Args:
         lattice_dir (str): Path to directory containing lattice configuration files.
@@ -338,8 +334,8 @@ def load_lattice_file_contents(lattice_dir):
         dict: Dictionary mapping filename (str) to file contents (str) for all readable files.
               Returns empty dict if directory doesn't exist or contains no readable files.
     """
-    # Files to exclude (simulation outputs, not lattice files)
-    exclude_patterns = ['Temp.in', 'partcl.data']
+    # Files to exclude (simulation outputs and the machine-specific run script, not lattice files)
+    exclude_patterns = ['Temp.in', 'partcl.data', 'run']
     
     # Read all files in the lattice directory
     file_contents = {}
@@ -592,11 +588,12 @@ def main():
         # Extract run metadata
         run_info = extract_run_info(I)
 
-        # Generate and extract Impact input file contents
-        input_contents = extract_input_file_contents(I, args.lattice_dir)
+        # Generate the Impact input file and the field maps used by this simulation
+        input_contents, fieldmap_contents = extract_input_file_contents(I)
 
-        # Load all lattice configuration files from the lattice directory
+        # Load all lattice configuration files from the lattice directory; field maps come from the simulation
         rfdata_contents = load_lattice_file_contents(args.lattice_dir)
+        rfdata_contents.update(fieldmap_contents)
 
         # Create standardized data point and save to HDF5
         D, summary_table = add_datapoints(
@@ -633,8 +630,9 @@ def main():
         
         # Get run_info and file contents from first file in batch (These are the same for all files)
         run_info = extract_run_info(I_list[0])
-        input_contents = extract_input_file_contents(I_list[0], args.lattice_dir)
+        input_contents, fieldmap_contents = extract_input_file_contents(I_list[0])
         rfdata_contents = load_lattice_file_contents(args.lattice_dir)
+        rfdata_contents.update(fieldmap_contents)
 
         D, summary_table = add_datapoints(
             batch_dims=(num_files - num_individual,),  # Batch size is remaining files

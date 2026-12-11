@@ -70,3 +70,9 @@ def test_particle_groups_equal(sim):
     assert sim.particle_groups_equal(_particle_group(1.0), _particle_group(1.0))
     assert not sim.particle_groups_equal(_particle_group(1.0), _particle_group(2.0))
     assert not sim.particle_groups_equal(_particle_group(1.0, n=8), _particle_group(1.0, n=9))
+
+
+def test_load_lattice_file_contents_skips_generated_files(sim, tmp_path):
+    for name in ('ImpactT.in', 'rfdata4', 'run', 'Temp.in', 'partcl.data', 'fort.18'):
+        (tmp_path / name).write_text(name)
+    assert sorted(sim.load_lattice_file_contents(str(tmp_path))) == ['ImpactT.in', 'rfdata4']

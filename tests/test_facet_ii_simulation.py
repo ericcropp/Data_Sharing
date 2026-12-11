@@ -54,10 +54,17 @@ def check_data_available():
         pytest.skip(f"No .h5 simulation files found in {DATA_INPUT_DIR}")
 
 
+@pytest.fixture
+def lattice_dir(tmp_path):
+    """Copy of the lattice files, so running the example cannot modify tracked test data."""
+    return shutil.copytree(LATTICE_FILES_DIR, tmp_path / "Lattice_Files")
+
+
 @pytest.mark.slow
-def test_facet_ii_simulation_example_runs(temp_output_dir, check_data_available):
+def test_facet_ii_simulation_example_runs(temp_output_dir, check_data_available, lattice_dir):
     """Test that the FACET-II simulation example script runs without errors."""
     script_path = EXAMPLES_DIR / "FACET-II_Simulation_Example.py"
+    lattice_before = {p.name: p.read_bytes() for p in lattice_dir.iterdir()}
     
     # Run the script with subprocess
     cmd = [
@@ -65,7 +72,7 @@ def test_facet_ii_simulation_example_runs(temp_output_dir, check_data_available)
         str(script_path),
         "--input_dir", str(DATA_INPUT_DIR),
         "--output_dir", str(temp_output_dir),
-        "--lattice_dir", str(LATTICE_FILES_DIR),
+        "--lattice_dir", str(lattice_dir),
         "--Combine_Files", "False",  # Don't combine for easier testing
     ]
     
@@ -86,9 +93,12 @@ def test_facet_ii_simulation_example_runs(temp_output_dir, check_data_available)
     h5_files = list(Path(temp_output_dir).glob("*.h5"))
     assert len(h5_files) > 0, "No HDF5 files created"
 
+    # The example must not write into (or modify) the lattice directory
+    assert {p.name: p.read_bytes() for p in lattice_dir.iterdir()} == lattice_before
+
 
 @pytest.mark.slow
-def test_output_hdf5_structure(temp_output_dir, check_data_available):
+def test_output_hdf5_structure(temp_output_dir, check_data_available, lattice_dir):
     """Test that output HDF5 files have the correct structure."""
     # First run the example to generate files
     script_path = EXAMPLES_DIR / "FACET-II_Simulation_Example.py"
@@ -97,7 +107,7 @@ def test_output_hdf5_structure(temp_output_dir, check_data_available):
         str(script_path),
         "--input_dir", str(DATA_INPUT_DIR),
         "--output_dir", str(temp_output_dir),
-        "--lattice_dir", str(LATTICE_FILES_DIR),
+        "--lattice_dir", str(lattice_dir),
         "--Combine_Files", "False",
     ]
     subprocess.run(cmd, capture_output=True, timeout=300)
@@ -130,13 +140,13 @@ def test_output_hdf5_structure(temp_output_dir, check_data_available):
         assert report.warnings == [], report.format()
 
 
-def _run_example(temp_output_dir):
+def _run_example(temp_output_dir, lattice_dir):
     cmd = [
         sys.executable,
         str(EXAMPLES_DIR / "FACET-II_Simulation_Example.py"),
         "--input_dir", str(DATA_INPUT_DIR),
         "--output_dir", str(temp_output_dir),
-        "--lattice_dir", str(LATTICE_FILES_DIR),
+        "--lattice_dir", str(lattice_dir),
         "--Combine_Files", "False",
     ]
     result = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
@@ -153,10 +163,10 @@ def _check_multi_location_time(obs, batch_dims):
 
 
 @pytest.mark.slow
-def test_single_simulation_layout(temp_output_dir, check_data_available):
+def test_single_simulation_layout(temp_output_dir, check_data_available, lattice_dir):
     """Single ParticleGroups are flattened under their plain name, final particles are saved,
     and the statistics use time t as the shared coordinate."""
-    h5_files = _run_example(temp_output_dir)
+    h5_files = _run_example(temp_output_dir, lattice_dir)
     assert h5_files
     for h5_file in h5_files:
         with h5py.File(h5_file, 'r') as f:
@@ -195,8 +205,19 @@ def test_batched_simulation_layout():
 
 
 @pytest.mark.slow
-def test_lattice_data_present(temp_output_dir, check_data_available):
-    """Test that lattice data is correctly stored."""
+def test_lattice_data_present(temp_output_dir, check_data_available, lattice_dir, tmp_path):
+    """Test that lattice data is correctly stored, with the field maps the simulation used
+    rather than the copies in the lattice directory."""
+    impact = pytest.importorskip("impact")
+    I = impact.Impact()
+    I.load_archive(str(DATA_INPUT_DIR / "0.h5"))
+    I.write_input(path=str(tmp_path / "written"))
+    fieldmaps = {name: (tmp_path / "written" / name).read_text() for name in I.input['fieldmaps']}
+    assert fieldmaps
+    for name in fieldmaps:
+        with open(lattice_dir / name, 'a') as f:
+            f.write('\n')  # copy now differs from the simulation's field map, but still loads
+
     # Run the example
     script_path = EXAMPLES_DIR / "FACET-II_Simulation_Example.py"
     cmd = [
@@ -204,7 +225,7 @@ def test_lattice_data_present(temp_output_dir, check_data_available):
         str(script_path),
         "--input_dir", str(DATA_INPUT_DIR),
         "--output_dir", str(temp_output_dir),
-        "--lattice_dir", str(LATTICE_FILES_DIR),
+        "--lattice_dir", str(lattice_dir),
         "--Combine_Files", "False",
     ]
     subprocess.run(cmd, capture_output=True, timeout=300)
@@ -230,9 +251,14 @@ def test_lattice_data_present(temp_output_dir, check_data_available):
         assert has_lattice_files or has_sim_input, \
             "Missing lattice files or simulation input file"
 
+        # Field maps come from the simulation itself, not from the lattice directory
+        stored = lattice_grp['lattice_files']
+        for name, text in fieldmaps.items():
+            assert stored[name][()].decode() == text, name
+
 
 @pytest.mark.slow
-def test_observables_present(temp_output_dir, check_data_available):
+def test_observables_present(temp_output_dir, check_data_available, lattice_dir):
     """Test that observables are correctly stored."""
     # Run the example
     script_path = EXAMPLES_DIR / "FACET-II_Simulation_Example.py"
@@ -241,7 +267,7 @@ def test_observables_present(temp_output_dir, check_data_available):
         str(script_path),
         "--input_dir", str(DATA_INPUT_DIR),
         "--output_dir", str(temp_output_dir),
-        "--lattice_dir", str(LATTICE_FILES_DIR),
+        "--lattice_dir", str(lattice_dir),
         "--Combine_Files", "False",
     ]
     subprocess.run(cmd, capture_output=True, timeout=300)
@@ -280,7 +306,7 @@ def test_observables_present(temp_output_dir, check_data_available):
 
 
 @pytest.mark.slow
-def test_simulation_metadata_present(temp_output_dir, check_data_available):
+def test_simulation_metadata_present(temp_output_dir, check_data_available, lattice_dir):
     """Test that simulation metadata is present in the file."""
     # Run the example
     script_path = EXAMPLES_DIR / "FACET-II_Simulation_Example.py"
@@ -289,7 +315,7 @@ def test_simulation_metadata_present(temp_output_dir, check_data_available):
         str(script_path),
         "--input_dir", str(DATA_INPUT_DIR),
         "--output_dir", str(temp_output_dir),
-        "--lattice_dir", str(LATTICE_FILES_DIR),
+        "--lattice_dir", str(lattice_dir),
         "--Combine_Files", "False",
     ]
     subprocess.run(cmd, capture_output=True, timeout=300)
@@ -307,7 +333,7 @@ def test_simulation_metadata_present(temp_output_dir, check_data_available):
 
 
 @pytest.mark.slow
-def test_data_round_trip(temp_output_dir, check_data_available):
+def test_data_round_trip(temp_output_dir, check_data_available, lattice_dir):
     """Test that data can be written and read back correctly."""
     # Run the example
     script_path = EXAMPLES_DIR / "FACET-II_Simulation_Example.py"
@@ -316,7 +342,7 @@ def test_data_round_trip(temp_output_dir, check_data_available):
         str(script_path),
         "--input_dir", str(DATA_INPUT_DIR),
         "--output_dir", str(temp_output_dir),
-        "--lattice_dir", str(LATTICE_FILES_DIR),
+        "--lattice_dir", str(lattice_dir),
         "--Combine_Files", "False",
     ]
     subprocess.run(cmd, capture_output=True, timeout=300)
@@ -348,7 +374,7 @@ def test_data_round_trip(temp_output_dir, check_data_available):
 
 
 @pytest.mark.slow
-def test_combine_files_option(temp_output_dir, check_data_available):
+def test_combine_files_option(temp_output_dir, check_data_available, lattice_dir):
     """Test that the combine_files option works correctly."""
     # Run with combine_files enabled
     script_path = EXAMPLES_DIR / "FACET-II_Simulation_Example.py"
@@ -357,7 +383,7 @@ def test_combine_files_option(temp_output_dir, check_data_available):
         str(script_path),
         "--input_dir", str(DATA_INPUT_DIR),
         "--output_dir", str(temp_output_dir),
-        "--lattice_dir", str(LATTICE_FILES_DIR),
+        "--lattice_dir", str(lattice_dir),
         "--Combine_Files", "True",
     ]
     result = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
