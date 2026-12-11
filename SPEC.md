@@ -15,6 +15,7 @@
   - [4. ParticleGroup & Data Support](#4-particlegroup--data-support)
 - [Definitions](#definitions)
 - [HDF5 File Structure](#hdf5-file-structure)
+  - [HDF5 Format Compatibility](#hdf5-format-compatibility)
 - [Detailed Specification](#detailed-specification)
   - [Root Level Structure](#root-level-structure)
   - [Lattice Group](#lattice-group)
@@ -181,6 +182,25 @@ The HDF5 file structure for combined files follows this hierarchy:
                 └── @offset                 # Dataset attribute: (Required if num_feature_dims > 0)
 ```
 
+### HDF5 Format Compatibility
+
+Files must be readable by HDF5 1.8 or later. The low bound of the HDF5 library-version bounds set
+when a file is created determines the file format that is written:
+
+| h5py `libver` | File format | Readers need | `@IDs` limit | Compliant |
+|---|---|---|---|---|
+| unset / `"earliest"` (library default) | oldest | any HDF5 | 4,091 entries | yes |
+| `("v108", "latest")` (recommended) | 1.8 | HDF5 ≥ 1.8 | none | yes |
+| `("v110", ...)` or higher, including `"latest"` | 1.10 or newer | HDF5 ≥ 1.10 (≥ 1.12 for `v112` and later) | none | no |
+
+- Writers **should** use low = 1.8 and high = latest: h5py `libver=("v108", "latest")`, or in C
+  `H5Pset_libver_bounds(fapl, H5F_LIBVER_V18, H5F_LIBVER_LATEST)`. The reference implementation
+  does this for both single data-point and combined files.
+- Writers **must not** set the low bound above 1.8 (h5py `libver="latest"` does).
+- Files in the oldest format remain valid, but each attribute is limited to 64 KiB, which caps
+  `@IDs` at 4,091 entries.
+- A file written in a newer format can be converted with `h5repack --low=1 --high=4 in.h5 out.h5`.
+
 ---
 
 ## Detailed Specification
@@ -200,6 +220,8 @@ The HDF5 file structure for combined files follows this hierarchy:
 - **Requirement:** All IDs must be unique within the file
 - **Purpose:** List of all batch identifiers in the file
 - **Rule:** Length must match number of batches groups in file
+- **Size:** No limit in the HDF5 1.8 format; at most 4,091 entries in the oldest HDF5 format
+  (see [HDF5 Format Compatibility](#hdf5-format-compatibility))
 
 ### Lattice Group
 
@@ -589,6 +611,7 @@ The multiplier is used only for this check; it is not written to the file.
 The following rules are enforced when creating and combining HDF5 files:
 
 **File-Level Rules:**
+- Files must be readable by HDF5 1.8 or later (see [HDF5 Format Compatibility](#hdf5-format-compatibility))
 - No duplicate IDs allowed within a file
 - All IDs must be non-empty strings; every ID in root @IDs has a group and every data-point
   group is listed in @IDs
@@ -676,8 +699,9 @@ python -m data_standard file.h5 [...]
 Files written by earlier versions remain valid; the following are reported as **warnings**:
 `@control` instead of `@read_only`, `@unit_multiplier`, location groups holding a single
 single-entry observable, per-shot ParticleGroups directly under `observables/`, a single
-ParticleGroup named `<name>_0` for `batch_dims = ()`, ParticleGroups without `@location`, and a
-`Data_Standard_Version` other than the validator's.
+ParticleGroup named `<name>_0` for `batch_dims = ()`, ParticleGroups without `@location`, a
+`Data_Standard_Version` other than the validator's, and a file written in an HDF5 format newer
+than 1.8 (which needs HDF5 ≥ 1.10 to read).
 
 ---
 
@@ -694,6 +718,8 @@ ParticleGroup named `<name>_0` for `batch_dims = ()`, ParticleGroups without `@l
 - `@units` stores the unit with its SI prefix; `@unit_multiplier` is no longer written
 - Optional per-shot `Timestamp` observable (ISO 8601 with UTC offset)
 - Standalone validator (`validate_file`, `validate_datapoint`, `data-standard-validate`)
+- Files are written in the HDF5 1.8 format, so combined files are no longer limited to 4,091 IDs;
+  files must be readable by HDF5 ≥ 1.8, and the validator warns about files that need a newer HDF5
 
 ---
 

@@ -194,12 +194,16 @@ python -m data_standard file1.h5 --strict     # --strict treats warnings as erro
 
 Files written by older versions (e.g. `@control`, `@unit_multiplier`, single observables
 nested in a location group, per-shot ParticleGroups directly under `observables/`) are still
-accepted; these legacy constructs are reported as warnings. `combine_files(..., validate=True)` validates the combined file before the
+accepted; these legacy constructs are reported as warnings. Files that need HDF5 newer than 1.8
+to read (e.g. written with h5py `libver="latest"`) are also reported as warnings. `combine_files(..., validate=True)` validates the combined file before the
 individual input files are deleted.
 
 ## Data Structure
 
 This is a summary.  The authoritative standard lives in SPEC.md.  
+
+Files are written in the HDF5 1.8 format, so any HDF5 ≥ 1.8 can read them and `@IDs` has no size
+limit (see "HDF5 Format Compatibility" in SPEC.md).
 
 The HDF5 file structure follows this hierarchy:
 

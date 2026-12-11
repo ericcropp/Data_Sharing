@@ -147,6 +147,9 @@ def combine_files(input_dir: str, output_h5: str, validate: bool = False):
     The output filename will be automatically modified to include the Data_Standard_Version
     found in the input files. For example, if output_h5 is "Example.h5" and the version
     is "2026-02-03", the actual output will be "Example_v2026-02-03.h5".
+
+    The output is written in the HDF5 1.8 file format (readable by HDF5 >= 1.8), so the
+    root @IDs attribute has no size limit.
     
     Args:
         input_dir: Directory containing individual .h5 files to combine
@@ -207,7 +210,7 @@ def combine_files(input_dir: str, output_h5: str, validate: bool = False):
     combined_data = {}
     ids = []
     
-    with h5py.File(output_h5, "w") as out_f:
+    with h5py.File(output_h5, "w", libver=("v108", "latest")) as out_f:  # 1.8 format: no 64 KiB cap on @IDs
         for h5_file in h5_files:
             # Extract ID from filename (remove .h5 extension)
             file_id = os.path.splitext(h5_file)[0]

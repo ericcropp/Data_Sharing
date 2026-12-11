@@ -1500,7 +1500,7 @@ class DataPoint2:
         else:
             filename = fileloc
         
-        with h5py.File(filename, "w") as f:
+        with h5py.File(filename, "w", libver=("v108", "latest")) as f:  # HDF5 1.8 format (see SPEC.md)
             # ==========================================
             # Save lattice configuration
             # ==========================================

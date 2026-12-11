@@ -640,6 +640,14 @@ def _check_combined(f, report):
             report.warn(f"/{id_}", f"@ID '{_decode(g.attrs['ID'])}' differs from group name")
 
 
+def _check_hdf5_format(f, report):
+    superblock = f.id.get_create_plist().get_version()[0]
+    if superblock >= 3:
+        report.warn("/", f"file uses an HDF5 format newer than 1.8 (superblock v{superblock}) and needs "
+                         "HDF5 >= 1.10 to read; write with h5py libver=('v108', 'latest') or convert "
+                         "with 'h5repack --low=1 --high=4'")
+
+
 def validate_file(path, strict=False, raise_on_error=False):
     """
     Validate a Data Standard HDF5 file.
@@ -659,6 +667,7 @@ def validate_file(path, strict=False, raise_on_error=False):
         report.error("/", f"cannot open HDF5 file: {e}")
     else:
         with f:
+            _check_hdf5_format(f, report)
             if "IDs" in f.attrs:
                 _check_combined(f, report)
             elif "observables" in f or "ID" in f.attrs:

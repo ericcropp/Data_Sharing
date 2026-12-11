@@ -199,6 +199,34 @@ def test_combined_file_id_mismatch(tmp_path):
     assert any("not listed in root @IDs" in e for e in report.errors)
 
 
+def test_combine_files_more_than_4091_ids(tmp_path):
+    """In HDF5's oldest file format, @IDs (16 bytes per entry) is capped at 4,091 entries by the 64 KiB attribute limit."""
+    work = tmp_path / 'work'
+    work.mkdir()
+    n = 4092
+    for i in range(n):
+        with h5py.File(work / f'{i:032x}.h5', 'w') as f:
+            f.attrs['Data_Standard_Version'] = VERSION
+            f.create_group('lattice').attrs['lattice_location'] = 'https://example.com/lattice'
+            f.create_group('observables')
+    out = combine_files(str(work), str(tmp_path / 'combined.h5'))
+    with h5py.File(out, 'r') as f:
+        assert len(f.attrs['IDs']) == n
+        assert f.id.get_create_plist().get_version()[0] <= 2  # superblock readable by HDF5 1.8
+
+
+def test_newer_hdf5_format_warns(tmp_path, valid_file):
+    path = tmp_path / 'latest.h5'
+    with h5py.File(valid_file, 'r') as src, h5py.File(path, 'w', libver='latest') as dst:
+        dst.attrs.update(src.attrs)
+        for name in src:
+            src.copy(src[name], dst, name=name)
+    report = validate_file(path)
+    assert report.ok, report.format()
+    assert any("newer than 1.8" in w for w in report.warnings), report.format()
+    assert not validate_file(path, strict=True).ok
+
+
 def test_not_a_data_standard_file(tmp_path):
     path = tmp_path / 'other.h5'
     with h5py.File(path, 'w') as f:
