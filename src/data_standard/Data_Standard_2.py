@@ -114,7 +114,7 @@ Dependencies:
 - os: File system operations
 - copy: Deep copying for ParticleGroup handling
 
-Version: 0.1.2
+Version: 0.1.3
 """
 import numpy as np
 import pandas as pd
@@ -127,7 +127,7 @@ import copy
 import re
 import datetime
 
-VERSION = '0.1.2'
+VERSION = '0.1.3'
 
 # Reserved observable name for optional per-shot timestamps.
 TIMESTAMP_NAME = 'Timestamp'

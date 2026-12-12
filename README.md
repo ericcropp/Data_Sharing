@@ -181,7 +181,7 @@ Validation runs automatically when a data point is saved, and can also be run on
 from data_standard import validate_datapoint, validate_file
 
 validate_datapoint(D)                 # in-memory; raises DataStandardValidationError on failure
-report = validate_file('Example_v0.1.2.h5')   # single data-point or combined HDF5 file
+report = validate_file('Example_v0.1.3.h5')   # single data-point or combined HDF5 file
 print(report.ok, report.errors, report.warnings)
 ```
 
@@ -287,7 +287,7 @@ This mapping is stored as a 2xn dataset in the HDF5 file under `/lattice/lattice
 
 ## Examples
 
-Examples are provided in the `examples/` directory. Each example generates output files with the Data Standard version appended to the filename (e.g., `Example_Name_v0.1.2.h5`).
+Examples are provided in the `examples/` directory. Each example generates output files with the Data Standard version appended to the filename (e.g., `Example_Name_v0.1.3.h5`).
 
 ### FACET-II Simulation Data
 Processes Impact-T simulation archives with particle distributions:

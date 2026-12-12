@@ -26,7 +26,7 @@ Usage:
 
     # Or with custom paths
     python FACET-II_to_ML_Example.py \
-        --input ./examples/data/output/FACET-II_Simulation_Example/FACET-II_Simulation_Example_v0.1.2.h5 \
+        --input ./examples/data/output/FACET-II_Simulation_Example/FACET-II_Simulation_Example_v0.1.3.h5 \
         --output-dir ./examples/data/output/FACET-II_to_ML_Example/
 
     # Specify screen location
@@ -49,7 +49,7 @@ import h5py
 
 # -- Configuration -----------------------------------------------------------
 # Default paths relative to repository root (assumes running from repo root)
-DEFAULT_INPUT = "./examples/data/output/FACET-II_Simulation_Example/FACET-II_Simulation_Example_v0.1.2.h5"
+DEFAULT_INPUT = "./examples/data/output/FACET-II_Simulation_Example/FACET-II_Simulation_Example_v0.1.3.h5"
 DEFAULT_OUTPUT_DIR = "./examples/data/output/FACET-II_to_ML_Example/"
 
 # Feature columns: scalar input parameters available in the Data Standard file.

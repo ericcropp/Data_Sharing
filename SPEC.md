@@ -1,6 +1,6 @@
 # Data Standard Specification
 
-**Version:** 0.1.2 (2026-10-16)  
+**Version:** 0.1.3 (2026-12-11)  
 **Document Status:** Complete Technical Specification
 
 ---
@@ -31,6 +31,7 @@
   - [Unit Handling](#unit-handling)
 - [Validation Rules](#validation-rules)
 - [Validating Files](#validating-files)
+- [Changes in 0.1.3](#changes-in-013)
 - [Changes in 0.1.2](#changes-in-012)
 - [Implementation Notes](#implementation-notes)
 
@@ -51,7 +52,7 @@ This document defines a standardized format for storing accelerator physics data
 
 **Defining Implementation:**
 - `src/data_standard/Data_Standard_2.py`: Classes that generate intermediate files 
-- `src/data_standard/Combine_Files.py`: Utility for finalizing a single HDF5 file that is compliant with the data standard defined below. Automatically appends the Data Standard version to the output filename (e.g., `filename_v0.1.2.h5`).
+- `src/data_standard/Combine_Files.py`: Utility for finalizing a single HDF5 file that is compliant with the data standard defined below. Automatically appends the Data Standard version to the output filename (e.g., `filename_v0.1.3.h5`).
 - `src/data_standard/validate.py`: Standalone validator for in-memory data points and HDF5 files (see [Validating Files](#validating-files)).
 - Three examples are in `examples/`.  See `README.md` for how to run those examples.
 
@@ -678,7 +679,7 @@ Every rule above can be checked independently of the code that wrote the data:
 ```python
 from data_standard import validate_file, validate_datapoint
 
-report = validate_file("Example_v0.1.2.h5")   # single data-point or combined file
+report = validate_file("Example_v0.1.3.h5")   # single data-point or combined file
 report.ok           # True if no errors
 report.errors       # list of "path: message" strings
 report.warnings     # legacy/discouraged constructs that are still accepted
@@ -705,6 +706,14 @@ than 1.8 (which needs HDF5 ≥ 1.10 to read).
 
 ---
 
+## Changes in 0.1.3
+
+- Files are written in the HDF5 1.8 format, so combined files are no longer limited to 4,091 IDs;
+  files must be readable by HDF5 ≥ 1.8, and the validator warns about files that need a newer HDF5
+  (see [HDF5 Format Compatibility](#hdf5-format-compatibility))
+
+---
+
 ## Changes in 0.1.2
 
 - `@read_only` replaces `@control` (inverted); `control=` remains accepted by the Python API
@@ -718,8 +727,6 @@ than 1.8 (which needs HDF5 ≥ 1.10 to read).
 - `@units` stores the unit with its SI prefix; `@unit_multiplier` is no longer written
 - Optional per-shot `Timestamp` observable (ISO 8601 with UTC offset)
 - Standalone validator (`validate_file`, `validate_datapoint`, `data-standard-validate`)
-- Files are written in the HDF5 1.8 format, so combined files are no longer limited to 4,091 IDs;
-  files must be readable by HDF5 ≥ 1.8, and the validator warns about files that need a newer HDF5
 
 ---
 
